@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KABU CAST 音频控制台</title>
+<style>
+:root{--bg:#0f1419;--card:#182028;--bd:#273340;--fg:#e8eef5;--mut:#8b9bb0;--acc:#38bdf8;--mi:#fb923c;--ok:#34d399;--err:#f87171}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+h1{font-size:18px;margin:0} .badge{font-size:12px;padding:3px 9px;border-radius:999px;background:#1f2a36;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 10px;color:var(--mut);font-weight:600}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mbtn{border:1px solid var(--bd);background:#12181f;color:var(--fg);padding:14px 10px;border-radius:10px;cursor:pointer;font-size:15px;font-weight:600;transition:.15s}
+.mbtn.ap.on{border-color:var(--acc);background:rgba(56,189,248,.16);color:var(--acc)}
+.mbtn.mi.on{border-color:var(--mi);background:rgba(251,146,60,.16);color:var(--mi)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+input[type=text],input[type=password],select{background:#0f1419;border:1px solid var(--bd);color:var(--fg);padding:8px 10px;border-radius:8px;flex:1;min-width:120px}
+input[type=range]{flex:1;accent-color:var(--acc)}
+button{background:#233040;color:var(--fg);border:1px solid var(--bd);padding:7px 12px;border-radius:8px;cursor:pointer}
+button.pri{background:#0284c7;border-color:#0284c7}button.warn{background:#991b1b;border-color:#b91c1c}
+.np{display:flex;flex-direction:column;gap:3px}.np .t{font-size:16px;font-weight:600}.np .s{color:var(--mut);font-size:13px}
+.eqg{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px}
+.eqb{display:flex;flex-direction:column;align-items:center;background:#11171e;padding:6px;border-radius:8px;font-size:11px}
+.eqb input{width:100%}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;color:var(--mut)}
+.kv b{color:var(--fg)} #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1f2937;border:1px solid var(--bd);padding:8px 14px;border-radius:8px;display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="devTitle">KABU CAST</h1>
+    <span class="badge" id="slotBadge">ota_1</span>
+  </header>
+
+  <div class="card">
+    <h2>播放协议模式（互斥运行 · 双击机身按键亦可切换）</h2>
+    <div class="modes">
+      <button class="mbtn ap" id="btnAp" onclick="setMode('airplay2')">AirPlay 2<br><small>Apple Music / iOS / Mac</small></button>
+      <button class="mbtn mi" id="btnMi" onclick="setMode('miplay')">小米妙播<br><small>HyperOS / 安卓 Apple Music</small></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>正在播放</h2>
+    <div class="np">
+      <div class="t" id="npTitle">空闲等待连接</div>
+      <div class="s" id="npSub">--</div>
+      <div class="s" id="npMeta">--</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>音频与指示灯</h2>
+    <div class="row">
+      <span>音量</span>
+      <input type="range" id="volRange" min="0" max="100" value="60" oninput="volTxt.textContent=this.value+'%'" onchange="setVol()">
+      <span id="volTxt" style="width:40px">60%</span>
+      <button id="muteBtn" onclick="toggleMute()">静音</button>
+    </div>
+    <div class="row">
+      <span>声道</span>
+      <select id="chSel" onchange="setChannel()">
+        <option value="stereo">立体声</option><option value="mono">单声道</option>
+        <option value="swap">左右互换</option><option value="left">仅左声道</option><option value="right">仅右声道</option>
+      </select>
+      <span>灯亮度</span>
+      <input type="range" id="ledRange" min="0" max="100" value="50" oninput="ledTxt.textContent=this.value+'%'" onchange="setLed()">
+      <span id="ledTxt" style="width:40px">50%</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>10 段均衡器 (EQ)</h2>
+    <div class="row">
+      <label><input type="checkbox" id="eqEn" onchange="saveEq()"> 启用 EQ</label>
+      <select id="eqPreset" onchange="applyPreset()">
+        <option value="0">平直 (Flat)</option><option value="1">低音增强 (Bass)</option>
+        <option value="2">人声清晰 (Vocal)</option><option value="3">高音明亮 (Treble)</option><option value="4">自定义</option>
+      </select>
+    </div>
+    <div class="eqg" id="eqGrid"></div>
+  </div>
+
+  <div class="card">
+    <h2>设备名称与 Wi-Fi 配网</h2>
+    <div class="row">
+      <input type="text" id="nameIn" maxlength="32" placeholder="设备名称">
+      <button class="pri" onclick="saveName()">保存名称</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span id="wifiInfo" style="color:var(--mut);font-size:12px">Wi-Fi 状态读取中...</span>
+      <button onclick="scanWifi()">扫描附近 Wi-Fi</button>
+    </div>
+    <div class="row">
+      <select id="ssidSel" onchange="ssidIn.value=this.value" style="max-width:210px"><option value="">选择扫描结果...</option></select>
+      <input type="text" id="ssidIn" placeholder="Wi-Fi 名称 (SSID)">
+      <input type="password" id="passIn" placeholder="Wi-Fi 密码">
+      <button class="pri" onclick="saveWifi()">连接</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>系统与安全回退</h2>
+    <div class="kv" id="sysKv"></div>
+    <div class="row" style="margin-top:10px">
+      <button onclick="restartDev()">重启设备</button>
+      <button class="warn" id="btnFactory" style="display:none" onclick="switchFactory()">安全切回原厂 ota_0</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+let curMuted=false, eqGains=Array(10).fill(0), eqFreqs=[31,62,125,250,500,1000,2000,4000,8000,16000];
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2200);}
+async function api(u,o){const r=await fetch(u,o?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)}:undefined);return r.json();}
+function renderEq(){
+  $('eqGrid').innerHTML=eqFreqs.map((f,i)=>`<div class="eqb"><span>${f>=1000?(f/1000)+'k':f}Hz</span><input type="range" min="-12" max="12" step="0.5" value="${eqGains[i]}" onchange="eqGains[${i}]=+this.value;$('eqPreset').value=4;saveEq()"><span>${eqGains[i].toFixed(1)}dB</span></div>`).join('');
+}
+async function setMode(m){const r=await api('/api/device/mode',{mode:m});toast(r.ok?'已切换模式：'+m:'切换失败');refresh();}
+async function setVol(){await api('/api/audio/volume',{volume:+$('volRange').value});}
+async function toggleMute(){curMuted=!curMuted;await api('/api/audio/volume',{muted:curMuted});$('muteBtn').textContent=curMuted?'取消静音':'静音';}
+async function setChannel(){await api('/api/audio/channel',{channel:$('chSel').value});toast('已更新声道');}
+async function setLed(){await api('/api/led/brightness',{brightness:+$('ledRange').value});}
+async function saveName(){const r=await api('/api/device/name',{name:$('nameIn').value});if(r.ok){toast('设备名已保存');refresh();}}
+async function applyPreset(){const p=+$('eqPreset').value;const r=await api('/api/eq',{enabled:$('eqEn').checked,preset:p});if(r.gains){eqGains=r.gains;renderEq();}}
+async function saveEq(){const r=await api('/api/eq',{enabled:$('eqEn').checked,preset:+$('eqPreset').value,gains:eqGains});if(r.gains){eqGains=r.gains;renderEq();}}
+async function scanWifi(){toast('正在扫描 Wi-Fi...');const r=await api('/api/wifi/scan');const sel=$('ssidSel');sel.innerHTML='<option value="">选择扫描结果...</option>'+(r.networks||[]).map(n=>`<option value="${n.ssid}">${n.ssid} (${n.rssi} dBm)</option>`).join('');toast('找到 '+(r.networks||[]).length+' 个网络');}
+async function saveWifi(){const s=$('ssidIn').value.trim();if(!s)return toast('请输入 SSID');const r=await api('/api/wifi/config',{ssid:s,password:$('passIn').value});toast(r.ok?'正在连接 '+s:'配置失败');}
+async function restartDev(){if(!confirm('确认重启设备？'))return;await api('/api/system/restart',{});toast('正在重启...');}
+async function switchFactory(){if(!confirm('确认安全切回原厂 ota_0 固件并重启？（原厂分区完整保留）'))return;const r=await api('/api/ota/switch-factory',{confirm:'SWITCH_TO_FACTORY_OTA0'});toast(r.ok?'正在切回原厂 ota_0...':'操作被拒绝：'+(r.error||''));}
+async function refresh(){
+  try{
+    const d=await api('/api/dashboard');
+    const {info,mem,np,vol,ch,led,eq,wifi,ota}=d;
+    $('devTitle').textContent=info.device_name;
+    if(document.activeElement!==$('nameIn'))$('nameIn').value=info.device_name;
+    $('slotBadge').textContent=`${info.running_slot} · ${ota.ota_state}`;
+    $('btnAp').classList.toggle('on',info.mode==='airplay2');
+    $('btnMi').classList.toggle('on',info.mode==='miplay');
+    $('npTitle').textContent=np.active?(np.title||'音频流播放中'):'空闲等待连接';
+    $('npSub').textContent=np.active?([np.artist,np.album].filter(Boolean).join(' · ')||np.client||'已连接'):('当前模式：'+(info.mode==='miplay'?'小米妙播':'AirPlay 2'));
+    $('npMeta').textContent=`${np.codec||'PCM'} · ${np.sample_rate||48000} Hz · ${np.playing?'播放中':'暂停/待机'}`;
+    if(document.activeElement!==$('volRange')){$('volRange').value=vol.volume;$('volTxt').textContent=vol.volume+'%';}
+    curMuted=!!vol.muted;$('muteBtn').textContent=curMuted?'取消静音':'静音';
+    $('chSel').value=ch.channel;
+    if(document.activeElement!==$('ledRange')){$('ledRange').value=led.brightness;$('ledTxt').textContent=led.brightness+'%';}
+    $('eqEn').checked=!!eq.enabled;$('eqPreset').value=eq.preset;
+    if(eq.freqs)eqFreqs=eq.freqs;if(eq.gains)eqGains=eq.gains;renderEq();
+    $('wifiInfo').textContent=wifi.connected?`已连接 ${wifi.ssid} (${wifi.ip}, ${wifi.rssi} dBm)`:(wifi.ap_active?`配网热点 ${wifi.ap_ssid} (192.168.4.1)`:'正在连接 Wi-Fi...');
+    $('sysKv').innerHTML=`<div>版本：<b>${info.version}</b></div><div>运行槽：<b>${info.running_slot}</b></div><div>SRAM 空闲：<b>${(mem.sram_free/1024).toFixed(1)} KiB</b></div><div>PSRAM 空闲：<b>${(mem.psram_free/1024).toFixed(0)} KiB</b></div><div>MAC：<b>${info.mac}</b></div><div>运行时间：<b>${info.uptime_s} s</b></div>`;
+    $('btnFactory').style.display=ota.can_switch_factory?'inline-block':'none';
+  }catch(e){}
+}
+refresh();setInterval(refresh,3000);
+</script>
+</body>
+</html>

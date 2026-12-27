@@ -1,0 +1,26 @@
+menu "KABU AirPlay 2 Configuration"
+    config OUTPUT_SAMPLE_RATE_HZ
+        int "AirPlay 2 target output sample rate (Hz)"
+        default 44100
+        help
+            Native AirPlay 2 / Apple Music sample rate (44100 Hz avoids resampling).
+
+    config RESAMPLER_TAPS
+        int "Resampler sinc filter taps"
+        range 4 64
+        default 28
+
+    config AIRPLAY_TIMING_THRESHOLD_MS
+        int "Buffered AirPlay 2 timing threshold (ms)"
+        range 2 200
+        default 25
+
+    config AIRPLAY_RT_TIMING_THRESHOLD_MS
+        int "Realtime AirPlay timing threshold (ms)"
+        range 2 500
+        default 50
+
+    config ENABLE_AIRPLAY_ARTWORK
+        bool "Enable AirPlay cover artwork reception"
+        default n
+endmenu

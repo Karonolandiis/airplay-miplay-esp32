@@ -1,0 +1,23 @@
+idf_component_register(
+    SRCS
+        "src/miplay_proto.c"
+        "src/miplay_discovery.c"
+        "src/miplay_rtsp.c"
+        "src/kabu_miplay.c"
+    INCLUDE_DIRS
+        "include"
+    PRIV_INCLUDE_DIRS
+        "src"
+    REQUIRES
+        esp_common
+    PRIV_REQUIRES
+        esp_audio_codec
+        esp_hw_support
+        esp_netif
+        esp_psram
+        esp_timer
+        freertos
+        json
+        lwip
+        mbedtls
+)
